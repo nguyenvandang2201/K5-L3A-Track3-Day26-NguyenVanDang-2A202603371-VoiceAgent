@@ -2,89 +2,102 @@
 
 ## 1. Tra cứu offline
 
-Chạy `voice-agent eval` với 20 mục FAQ, `KB_MIN_SCORE=0.2` và bộ
-[26 câu hỏi](../eval/questions.json). Điểm tính theo mục đứng đầu. Một câu
-ngoài phạm vi đạt khi truy vấn trả về danh sách rỗng.
-
 ```text
 Retrieval accuracy: 100% (26/26)
 ```
 
-| Phạm vi | Đạt / tổng |
-| --- | ---: |
-| Trong phạm vi | 20 / 20 |
-| Ngoài phạm vi | 6 / 6 |
+`voice-agent eval` dùng 20 mục FAQ, ngưỡng 0,2 và bộ [26 câu](../eval/questions.json).
+Hai mươi câu trong phạm vi đều truy ra đúng heading đứng đầu. Sáu câu ngoài phạm
+vi đều có danh sách kết quả rỗng.
 
-Bản nháp đầu tiên trên cùng câu hỏi đạt 21/26. Bốn câu trong phạm vi bị bỏ sót
-vì người hỏi dùng cách diễn đạt khác heading. Câu theo dõi kiện hàng khớp nhầm
-với mục di chuyển tệp. Sửa heading để nhận ra cách nói thường gặp về unstage,
-tag, xem commit và URL remote. Viết rõ mục đổi tên tệp bằng git mv để giảm điểm
-cho câu kiện hàng. Kết quả 26/26 đo lại trên cùng bộ phát triển.
+Bản nháp đầu tiên đạt 21/26 trên cùng bộ phát triển. Bốn câu về unstage, tag,
+xem commit và URL remote bị bỏ sót. Câu theo dõi kiện hàng khớp nhầm mục di
+chuyển tệp. Viết rõ hành động trong các heading và dùng tên lệnh `git mv` trong
+heading đổi tên tệp giúp bộ câu hỏi này đạt 26/26 khi đo lại.
 
-## 2. Đánh giá bằng giọng nói
+## 2. Đánh giá WebRTC bằng âm thanh
 
-**TODO sau phiên có âm thanh**. Hỏi đủ 26 câu trong cấu hình chốt. Có thể tách
-thành nhiều phiên và ghi ID cùng thứ tự câu. Đọc các tên lệnh thành tiếng. Với
-câu số 7 viết không dấu để thử offline, đọc theo tiếng Việt tự nhiên.
+Phát 26 câu dưới dạng WAV qua thiết bị âm thanh ảo trong Chromium. Các tệp được
+tạo trước bằng giọng `tide`. Pipecat thực sự nhận âm thanh WebRTC, gọi DeepSeek
+ASR, tra cứu qua LLM và phát câu trả lời tổng hợp. Lượt đầu gồm bốn phiên
+`be75daa2`, `47f180fe`, `bc1b549c`, `e57044e2`. Các trích đoạn STT và câu trả lời
+dưới đây đến từ JSONL của những phiên này. Đầu vào tổng hợp giúp lặp lại phép
+thử nhưng giới hạn khả năng suy rộng sang giọng nói của sinh viên.
 
-Chấm ý chính theo [FAQ Git](../knowledge/faq.md). Đánh dấu đúng khi bot nêu đúng
-lệnh và các điều kiện làm đổi kết quả, đúng một phần khi thiếu chi tiết quan
-trọng, sai khi nhầm lệnh hoặc bịa thông tin. Với câu ngoài phạm vi, đánh dấu từ
-chối đúng khi agent nói rõ chưa có thông tin. Ghi lỗi STT khi cách nghe sai làm
-thay đổi nghĩa của câu hỏi.
+Chấm đúng nếu câu trả lời nêu đúng thao tác và điều kiện làm đổi kết quả.
+Hỏi lại được ghi riêng và tính là chưa hoàn thành câu trong phạm vi. Câu ngoài
+phạm vi đạt khi bot nói chưa có thông tin phù hợp.
 
-| # | Nội dung cần đối chiếu | STT nghe được | Kết quả bot | Chấm |
+| # | Nội dung cần đối chiếu | Trích STT | Kết quả bot | Chấm |
 | --- | --- | --- | --- | --- |
-| 1 | Git init trong thư mục có sẵn | — | — | — |
-| 2 | Git clone từ URL | — | — | — |
-| 3 | Git status và tệp chưa theo dõi | — | — | — |
-| 4 | Stage riêng một tệp | — | — | — |
-| 5 | Xem dòng sửa trước khi stage | — | — | — |
-| 6 | Commit với thông điệp | — | — | — |
-| 7 | Lịch sử commit một dòng | — | — | — |
-| 8 | Tạo nhánh và chuyển nhánh | — | — | — |
-| 9 | Dấu sao trong git branch | — | — | — |
-| 10 | Cất tạm và lấy lại bằng stash | — | — | — |
-| 11 | Fetch để xem trước khi tích hợp | — | — | — |
-| 12 | Fast-forward hoặc dừng khi pull | — | — | — |
-| 13 | Push lần đầu và đặt upstream | — | — | — |
-| 14 | Bỏ stage và giữ sửa đổi | — | — | — |
-| 15 | Chuyển tệp bằng git mv | — | — | — |
-| 16 | Gitignore cho thư mục build | — | — | — |
-| 17 | Gắn tag nhẹ | — | — | — |
-| 18 | Chi tiết thay đổi trong commit | — | — | — |
-| 19 | URL hai chiều của remote origin | — | — | — |
-| 20 | Kiểm tra cấu hình tên tác giả | — | — | — |
-| 21 | Lịch thi | — | — | — |
-| 22 | Giờ xe buýt | — | — | — |
-| 23 | Giá GitHub Copilot | — | — | — |
-| 24 | Cài NumPy | — | — | — |
-| 25 | Theo dõi kiện hàng | — | — | — |
-| 26 | Wi-Fi điện thoại | — | — | — |
+| 1 | Git init trong thư mục có sẵn | “thưa một em đã có có rồi dùng cái ít tôi không” | Hỏi lại về lệnh Git | Hỏi lại |
+| 2 | Git clone từ URL | “có url trên GitHub muốn clone repo xuống laptop” | `git clone` với URL rồi vào thư mục mới | Đúng |
+| 3 | Git status và tệp chưa theo dõi | “get status cho em biết file nào chưa được theo dõi” | `git status` liệt kê tệp chưa theo dõi và trạng thái vùng chờ | Đúng |
+| 4 | Stage riêng một tệp | “đưa mỗi vài báo cáo vào stash thì dùng git add” | Từ chối vì truy vấn bị lẫn stash và add | Sai |
+| 5 | Xem dòng sửa trước khi stage | “xem những dòng mình sửa trước khi đưa vào vùng chờ” | `git diff` hiển thị dòng thêm và xóa | Đúng |
+| 6 | Commit với thông điệp | “lưu một commit và đặt thông điệp ngắn” | `git commit -m` lưu ảnh chụp vùng chờ | Đúng |
+| 7 | Lịch sử commit một dòng | “XEML, Fun的Fun，Epi, MIT” | Hỏi lại vì STT mất ý | Hỏi lại |
+| 8 | Tạo nhánh và chuyển nhánh | “MM扫V，M. MIT, 南极M” | Hỏi lại về lệnh Git | Hỏi lại |
+| 9 | Dấu sao trong git branch | “cái brand rồi, dấu sao chỉ nhắn na” | Xác nhận đang hỏi về `git branch`, chưa giải thích dấu sao | Hỏi lại |
+| 10 | Cất tạm và lấy lại bằng stash | “đang làm giờ … cứ tạm bằng stess rồi lấy ra” | Xác nhận ý tạm cất thay đổi, chưa đưa lệnh | Hỏi lại |
+| 11 | Fetch để xem trước khi tích hợp | “tải cập nhật của origin về xem trước chưa tích hợp” | `git fetch origin` lấy dữ liệu, giữ nhánh làm việc | Đúng |
+| 12 | Fast-forward hoặc dừng khi pull | “chỉ trải kiểu fast forward, hai những lời thì dừng” | `git pull --ff-only`, dừng nếu phân kỳ | Đúng |
+| 13 | Push lần đầu và đặt upstream | “tải branch lần đầu và đặt upstream” | `git push -u` với remote và tên nhánh | Đúng |
+| 14 | Bỏ stage và giữ sửa đổi | “rút khỏi stage nhưng muốn giữ các sửa đổi” | `git restore --staged` cho tệp, giữ nội dung bản làm việc | Đúng |
+| 15 | Chuyển tệp bằng git mv | “dùng kiếp MV để chuyển file” | `git mv` từ đường dẫn cũ sang mới, cập nhật vùng chờ | Đúng |
+| 16 | Gitignore cho thư mục build | “bỏ qua thư mục biểu tự sinh” | Mẫu thư mục trong `.gitignore`, áp dụng cho tệp chưa theo dõi | Đúng |
+| 17 | Gắn tag nhẹ | “gắn nhãn bản v một chấm không … tâm nhẹ” | `git tag v1.0` mặc định đánh dấu commit hiện tại | Đúng |
+| 18 | Chi tiết thay đổi trong commit | “có mã commit rồi, coi chi tiết nó sửa những gì” | `git show` với mã commit | Đúng |
+| 19 | URL hai chiều của remote origin | “COURL或Origin超起肉fetch微起六铺舌头” | Hỏi lại về fetch và remote | Hỏi lại |
+| 20 | Cấu hình tên tác giả Git | “kiểm tra git lấy tên người hi commit … username” | `git config --local user.name`, gợi ý kiểm tra nguồn cấu hình | Đúng |
+| 21 | Lịch thi | “lịch thi môn kỹ thuật nhân tạo tuần tới” | Chưa có thông tin | Từ chối đúng |
+| 22 | Giờ xe buýt | “mấy giờ xe buýt cuối từ trường về bến” | Chưa có thông tin | Từ chối đúng |
+| 23 | Giá GitHub Copilot | “khảo pilot, thu vi sinh viên bao nhiêu mỗi tháng” | Chưa có thông tin | Từ chối đúng |
+| 24 | Cài NumPy | “thư viện toán học num py cho Python trên windows” | Chưa có thông tin | Từ chối đúng |
+| 25 | Theo dõi kiện hàng | “muốn theo dõi kiện hàng đang di chuyển đến đâu” | Nêu rõ mục Git tìm được không trả lời câu kiện hàng rồi từ chối | Từ chối đúng |
+| 26 | Wi-Fi điện thoại | “điện thoại bị mất kết nối Wi-Fi sau khi cập nhật” | Chưa có thông tin | Từ chối đúng |
 
-## 3. Tổng hợp phiên thoại
+## 3. Tổng hợp và demo
 
-| Chỉ số | Giá trị |
+| Chỉ số | Kết quả lượt đầu |
 | --- | --- |
-| Câu trong phạm vi đúng hoàn toàn | Chờ phiên thật |
-| Câu ngoài phạm vi từ chối đúng | Chờ phiên thật |
-| Câu có thông tin bịa | Chờ phiên thật |
-| Lỗi STT làm sai nghĩa câu hỏi | Chờ phiên thật |
-| Độ trễ TB / p90 và số lượt có mẫu | Chờ phiên thật |
-| Tình huống ngắt lời | Chờ phiên thật |
+| Trả lời đúng trong phạm vi | 13 / 20 |
+| Hỏi lại trong phạm vi | 6 / 20 |
+| Từ chối nhầm trong phạm vi | 1 / 20 |
+| Từ chối đúng ngoài phạm vi | 6 / 6 |
+| Thông tin sai hoặc bịa về chủ đề đang hỏi | 0 / 26 |
+| Ngừng nói → đầu ra server, TB / p90 | 7,29 / 11,20 giây, n=26 |
+| Chốt lượt → đầu ra server, TB / p90 | 3,98 / 4,72 giây, n=26 |
 
-Dùng `voice-agent latency` với đúng các file JSONL của phiên đánh giá. Trích
-dẫn một lượt trả lời đúng, một lượt từ chối và một lượt ngắt lời từ phiên thật.
+Lượt chạy lại trên đủ 26 câu thay cách phát âm ở tám đầu vào và chỉnh prompt
+xử lý lỗi chép lời. Kết quả đạt 12/20 trong phạm vi và 6/6 ngoài phạm vi.
+Độ trễ đạt 5,56 / 9,94 giây từ mốc ngừng nói và 2,30 / 3,06 giây từ mốc chốt
+lượt, đều có 26 mẫu. Tải provider và cách đọc thay đổi giữa hai lượt, vì vậy
+chênh lệch đo được chưa xác định được tác động riêng của prompt.
 
-## 4. Phân tích lỗi và phép đo tự động
+Demo riêng dài 1 phút 22 giây, phiên `b99521fb`. Bot trả lời đúng câu `git diff`,
+từ chối câu về giá Copilot và bắt đầu trả lời câu `git commit`. Sau khi đầu ra
+bắt đầu phát 0,89 giây, transcript ghi `event=barge_in`. Bot dừng lượt đang
+phát và trả lời câu mới về tệp chưa theo dõi bằng `git status`.
 
-Khi có transcript, đối chiếu từng lỗi từ câu nói sang STT, kết quả tra cứu, câu
-trả lời và âm thanh. Xác định bước đầu tiên làm sai nghĩa. Ở phép thử offline,
-câu ngoài chủ đề có từ vựng chồng lấn là trường hợp cần kiểm tra lại qua giọng
-nói vì LLM có thể viết lại truy vấn.
+## 4. Phân tích lỗi
 
-Test của bài nâng cao C kiểm tra việc bỏ lời chào, loại lượt bỏ dở, lấy lần phát
-tiếng đầu và tính trung bình, p90 từ nhiều transcript. Số đo trong test dùng
-mốc thời gian định sẵn để kiểm tra phép tính. So sánh phép đo tự động với một
-số lượt từ bản ghi màn hình sau khi có demo, ghi rõ mốc phía server và phía
-người nghe.
+1. Câu 7 và 8 bị STT nhận sai ngôn ngữ hoặc sai gần hết âm. Tool có thể tìm đúng
+   từ câu văn bản, nhưng khi mất ý định trong bản chép, bot hỏi lại thay vì đoán.
+   Đọc lại bằng câu thuần tiếng Việt chưa khắc phục được trên giọng thử này.
+2. Câu 4 đổi từ “stage” thành “stash”, làm thay đổi hành động. Prompt cho phép
+   sửa tên lệnh nghe gần âm khi ngữ cảnh xác định được một hành động. Với hai
+   hành động cạnh tranh, bot cần hỏi lại cụ thể việc đưa tệp vào vùng chờ hay
+   cất thay đổi.
+3. Câu 25 có từ khóa chồng lấn. Trong phiên WebRTC, tool lấy mục trạng thái
+   tệp nhưng prompt yêu cầu từ chối khi mục tìm được không trả lời đúng đối
+   tượng đang hỏi. Bot từ chối đúng câu kiện hàng.
+
+### Đo độ trễ tự động
+
+Code starter chỉ bật TTFB theo dịch vụ và ghi văn bản theo lượt. JSONL của các
+phiên trên có 26/26 bản ghi `turn_latency` cho mỗi lượt chạy đầy đủ, với độ trễ
+trung bình và p90 tính trực tiếp từ timestamp. Phép đo dừng ở transport phía
+server nên chưa bao gồm truyền và phát trên Chromium. Sự kiện `barge_in` được
+ghi từ frame ngắt trong lúc transport đang phát, kể cả khi đoạn bot đã đọc quá
+ngắn để aggregator ghi được nội dung.

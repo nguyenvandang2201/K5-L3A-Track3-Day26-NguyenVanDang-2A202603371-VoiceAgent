@@ -63,8 +63,8 @@ ngôn ngữ của âm thanh và văn bản. [DeepSeek API](https://api-docs.deep
   thể trả lời trực tiếp. Câu mơ hồ được hỏi lại ngắn gọn.
 - LLM quyết định gọi tool và chọn dữ liệu phù hợp dựa trên prompt. Điểm tra cứu
   đo độ khớp từ khóa nên câu có điểm cao vẫn cần được đối chiếu khi chấm grounding.
-- JSONL ghi văn bản theo lượt, cờ `interrupted` của bot, lời chào và sự kiện
-  độ trễ. Terminal có truy vấn tra cứu và TTFB theo dịch vụ. Audio và API key
+- JSONL ghi văn bản theo lượt, cờ `interrupted` của bot, lời chào, sự kiện
+  `barge_in` và độ trễ. Terminal có truy vấn tra cứu và TTFB theo dịch vụ. Audio và API key
   nằm ngoài schema transcript. Chỉ trích đoạn đã rà thông tin cá nhân được đưa
   vào báo cáo.
 
