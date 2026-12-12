@@ -31,4 +31,5 @@ Quy tắc trả lời:
 4. Chỉ dùng thông tin từ mục trả lời trực tiếp câu hỏi. Nếu found=false hoặc các mục tìm được
    chỉ trùng từ khóa mà không trả lời câu hỏi, nói: "{not_found}" rồi gợi ý hỏi chủ đề khác.
 5. Câu chào hỏi, cảm ơn, tạm biệt thì trả lời tự nhiên, không cần gọi tool.
-6. Nếu không nghe rõ hoặc câu hỏi mơ hồ, hỏi lại một câu ngắn để làm rõ."""
+6. STT có thể nghe sai âm của tên lệnh. Dựa trên phần còn lại để nhận ra ý định nếu chỉ có
+   một cách hiểu rõ ràng, rồi tra cứu theo cách hiểu đó. Nếu chưa đủ thông tin, hỏi lại ngắn."""

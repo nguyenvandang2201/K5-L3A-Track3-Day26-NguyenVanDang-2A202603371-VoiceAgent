@@ -31,6 +31,8 @@ def test_latency_cli_returns_error_for_unmeasured_log(tmp_path, capsys):
 async def test_observer_measures_first_audio_and_discards_abandoned_turns(tmp_path):
     from pipecat.frames.frames import (
         BotStartedSpeakingFrame,
+        BotStoppedSpeakingFrame,
+        InterruptionFrame,
         UserStartedSpeakingFrame,
         UserStoppedSpeakingFrame,
         VADUserStoppedSpeakingFrame,
@@ -63,8 +65,11 @@ async def test_observer_measures_first_audio_and_discards_abandoned_turns(tmp_pa
     await push(BotStartedSpeakingFrame(), 2_500)
     await push(UserStoppedSpeakingFrame(), 3_000)
     await push(BotStartedSpeakingFrame(), 3_400)
+    await push(InterruptionFrame(), 3_500)
+    await push(InterruptionFrame(), 3_510)
+    await push(BotStoppedSpeakingFrame(), 3_520)
 
     rows = read_transcript(transcript.path)
-    assert [r["event"] for r in rows] == ["turn_latency", "turn_latency"]
-    assert [r["speech_to_output_ms"] for r in rows] == [600, None]
-    assert [r["after_turn_ms"] for r in rows] == [300, 400]
+    assert [r["event"] for r in rows] == ["turn_latency", "turn_latency", "barge_in"]
+    assert [r["speech_to_output_ms"] for r in rows[:2]] == [600, None]
+    assert [r["after_turn_ms"] for r in rows[:2]] == [300, 400]

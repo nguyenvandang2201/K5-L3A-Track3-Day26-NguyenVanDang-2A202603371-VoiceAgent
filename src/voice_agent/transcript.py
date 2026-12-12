@@ -36,6 +36,9 @@ class TranscriptLogger:
             }
         )
 
+    def write_barge_in(self) -> None:
+        self._append({"event": "barge_in"})
+
     def _append(self, fields: dict[str, object]) -> None:
         record = {
             "ts": round(time.time(), 3),

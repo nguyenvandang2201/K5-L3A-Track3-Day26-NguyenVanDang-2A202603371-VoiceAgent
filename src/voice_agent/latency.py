@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pipecat.frames.frames import (
     BotStartedSpeakingFrame,
+    BotStoppedSpeakingFrame,
+    InterruptionFrame,
     UserStartedSpeakingFrame,
     UserStoppedSpeakingFrame,
     VADUserStartedSpeakingFrame,
@@ -26,6 +28,7 @@ class TurnLatencyObserver(BaseObserver):
         self._transcript = transcript
         self._speech_end_ns: int | None = None
         self._turn_end_ns: int | None = None
+        self._bot_speaking = False
 
     async def on_push_frame(self, data: FramePushed) -> None:
         # Mỗi sự kiện nói được gửi theo cả hai hướng. Chỉ đọc bản xuôi pipeline.
@@ -44,7 +47,13 @@ class TurnLatencyObserver(BaseObserver):
         elif isinstance(frame, UserStoppedSpeakingFrame):
             self._turn_end_ns = data.timestamp
         elif isinstance(frame, BotStartedSpeakingFrame):
+            self._bot_speaking = True
             self._record_response(data.timestamp)
+        elif isinstance(frame, InterruptionFrame) and self._bot_speaking:
+            self._bot_speaking = False
+            self._transcript.write_barge_in()
+        elif isinstance(frame, BotStoppedSpeakingFrame):
+            self._bot_speaking = False
 
     def _record_response(self, output_ns: int) -> None:
         turn_end_ns = self._turn_end_ns
