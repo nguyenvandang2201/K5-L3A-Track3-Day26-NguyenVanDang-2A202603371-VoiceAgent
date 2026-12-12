@@ -26,6 +26,17 @@ def test_bot_module_imports():
         ({}, "OpenAISTTService", "OpenAILLMService", "OpenAIRealtimeTTSService"),
         (
             {
+                "LLM_PROVIDER": "deepseek",
+                "STT_PROVIDER": "deepseek",
+                "TTS_PROVIDER": "deepseek",
+                "DEEPSEEK_API_KEY": "deepseek-fixture-key",
+            },
+            "DeepSeekSTTService",
+            "DeepSeekLLMService",
+            "DeepSeekTTSService",
+        ),
+        (
+            {
                 "LLM_PROVIDER": "anthropic",
                 "ANTHROPIC_API_KEY": "sk-ant-test",
                 "STT_PROVIDER": "deepgram",

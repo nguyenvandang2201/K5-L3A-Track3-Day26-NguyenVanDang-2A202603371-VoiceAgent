@@ -1,17 +1,22 @@
-"""CLI: voice-agent {check, ask, eval, run, submission-check}."""
+"""CLI: voice-agent {check, ask, eval, run, latency, submission-check}."""
 
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import re
 import subprocess
 import sys
+from glob import glob
+from pathlib import Path
+from statistics import mean
 
 from .config import PROJECT_ROOT, ConfigError, load_config
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
 from .tools import search_knowledge
+from .transcript import TURN_LATENCY_EVENT, read_transcript
 
 EVAL_PATH = PROJECT_ROOT / "eval" / "questions.json"
 
@@ -76,6 +81,10 @@ def ping_provider(cfg, provider: str) -> tuple[bool, str]:
             "https://api.cartesia.ai/voices",
             {"X-API-Key": key, "Cartesia-Version": "2025-04-16"},
         ),
+        "deepseek": (
+            "https://api.deepseek.com/v1/models",
+            {"Authorization": f"Bearer {key}"},
+        ),
     }
     url, headers = requests[provider]
     try:
@@ -126,7 +135,38 @@ def cmd_run(args: argparse.Namespace) -> int:
         return 1
     cmd = [sys.executable, "-m", "voice_agent.bot", "--host", args.host, "--port", str(args.port)]
     print(f"→ Mở trình duyệt: http://localhost:{args.port}/client  (Ctrl+C để dừng)")
-    return subprocess.call(cmd, env=os.environ.copy())
+    return subprocess.call(cmd, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+
+
+def cmd_latency(args: argparse.Namespace) -> int:
+    paths = dict.fromkeys(
+        Path(name).resolve()
+        for pattern in args.paths
+        for name in (sorted(glob(pattern)) or [pattern])
+    )
+    try:
+        turns = [
+            row
+            for path in paths
+            for row in read_transcript(path)
+            if row.get("event") == TURN_LATENCY_EVENT
+        ]
+    except (OSError, ValueError) as exc:
+        print(f"✗ Không đọc được transcript ({exc}).")
+        return 1
+    if not turns:
+        print("✗ Chưa có lượt nào ghi được độ trễ.")
+        return 1
+
+    for key, label in (
+        ("speech_to_output_ms", "Từ lúc ngừng nói đến đầu ra (ước tính)"),
+        ("after_turn_ms", "Từ lúc chốt lượt đến đầu ra"),
+    ):
+        samples = sorted(row[key] for row in turns if row.get(key) is not None)
+        if samples:
+            p90 = samples[math.ceil(0.9 * len(samples)) - 1]
+            print(f"{label} | n={len(samples)} | TB={mean(samples):.1f} ms | p90={p90:.1f} ms")
+    return 0
 
 
 def has_video_link(text: str) -> bool:
@@ -218,6 +258,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--host", default="localhost")
     run.add_argument("--port", type=int, default=7860)
     run.set_defaults(func=cmd_run)
+
+    latency = sub.add_parser("latency", help="Tính độ trễ trung bình và p90 từ transcript JSONL")
+    latency.add_argument("paths", nargs="+", help="Đường dẫn hoặc mẫu tên transcript")
+    latency.set_defaults(func=cmd_latency)
 
     sub.add_parser("submission-check", help="Checklist trước khi nộp bài").set_defaults(
         func=cmd_submission_check

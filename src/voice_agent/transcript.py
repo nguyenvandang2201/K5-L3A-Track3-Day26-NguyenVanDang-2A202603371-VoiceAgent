@@ -9,6 +9,7 @@ from pathlib import Path
 from .config import PROJECT_ROOT
 
 LOG_DIR = PROJECT_ROOT / "logs"
+TURN_LATENCY_EVENT = "turn_latency"
 
 
 class TranscriptLogger:
@@ -22,12 +23,24 @@ class TranscriptLogger:
     def write(self, role: str, text: str | None, **extra: object) -> None:
         if not text:
             return
+        self._append({"role": role, "text": text, **extra})
+
+    def write_turn_latency(self, after_turn_ms: float, speech_to_output_ms: float | None) -> None:
+        self._append(
+            {
+                "event": TURN_LATENCY_EVENT,
+                "after_turn_ms": round(after_turn_ms, 1),
+                "speech_to_output_ms": (
+                    round(speech_to_output_ms, 1) if speech_to_output_ms is not None else None
+                ),
+            }
+        )
+
+    def _append(self, fields: dict[str, object]) -> None:
         record = {
             "ts": round(time.time(), 3),
             "session": self.session_id,
-            "role": role,
-            "text": text,
-            **extra,
+            **fields,
         }
         with self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")

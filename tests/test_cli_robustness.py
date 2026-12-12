@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 
-from voice_agent.cli import count_todos
+from voice_agent.cli import count_todos, main
 
 from .conftest import ROOT
 
@@ -40,3 +40,19 @@ def test_cli_output_survives_non_utf8_console(tmp_path):
     )
     assert b"UnicodeEncodeError" not in proc.stderr, proc.stderr.decode("utf-8", "replace")
     assert proc.returncode == 0
+
+
+def test_run_passes_utf8_to_the_pipecat_child(monkeypatch):
+    for key, value in {"LLM": "openai", "STT": "openai", "TTS": "openai"}.items():
+        monkeypatch.setenv(f"{key}_PROVIDER", value)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-a-real-key")
+    monkeypatch.setenv("TTS_VOICE", "marin")
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
+
+    def run_child(command, env):
+        assert command[2] == "voice_agent.bot"
+        assert env["PYTHONIOENCODING"] == "utf-8"
+        return 0
+
+    monkeypatch.setattr(subprocess, "call", run_child)
+    assert main(["run"]) == 0

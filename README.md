@@ -2,6 +2,11 @@
 
 Track 3A / 3B · Voice model & agent
 
+**Bài lab cá nhân của Nguyễn Văn Đăng (2A202603371), lớp L3A.** Agent giúp sinh viên
+mới học Git tra cứu các thao tác thường gặp khi làm bài lab. Nguồn kiến thức là
+[FAQ Git](knowledge/faq.md), được biên soạn từ tài liệu chính thức. [Báo cáo nộp bài](report/README.md)
+ghi thông tin người nộp, video và khai báo dùng AI.
+
 | | |
 | --- | --- |
 | Hình thức | **Cá nhân** hoặc **nhóm 2–3 người** |
@@ -59,13 +64,13 @@ sequenceDiagram
     participant K as 📚 Knowledge base
     participant T as TTS
 
-    U->>V: "Thư viện mở cửa mấy giờ?"
-    Note over V: chờ im lặng VAD_STOP_SECS (0.2s)
+    U->>V: "Git status cho em biết gì?"
+    Note over V: xác định im lặng theo VAD_STOP_SECS
     V->>S: đoạn âm thanh
-    S->>L: "thư viện mở cửa mấy giờ"
-    L->>K: search_knowledge("giờ mở cửa thư viện")
-    K-->>L: found=true · "8h–21h các ngày trong tuần"
-    L->>T: "Thư viện mở từ 8 giờ sáng đến 9 giờ tối."
+    S->>L: "git status cho em biết gì"
+    L->>K: search_knowledge("git status kiểm tra trạng thái tệp")
+    K-->>L: found=true · "nhánh hiện tại, tệp đã stage, chưa stage, chưa theo dõi"
+    L->>T: "Git status cho biết nhánh hiện tại và trạng thái các tệp."
     T-->>U: 🔊 phát giọng nói
     Note over U,T: Câu ngoài tài liệu → found=false → "Xin lỗi, mình chưa có thông tin này."
 ```
@@ -75,7 +80,8 @@ sequenceDiagram
 
 ## 1. Cài đặt (≈ 5 phút)
 
-Yêu cầu Python 3.11–3.14, trình duyệt Chrome/Edge có micro, và **một OpenAI API key**.
+Yêu cầu Python 3.11–3.14, trình duyệt Chrome/Edge có micro và **một API key DeepSeek**
+cho cấu hình của bài lab. Pipecat cũng hỗ trợ cấu hình OpenAI của bộ khung.
 
 macOS / Linux (bash):
 
@@ -101,7 +107,8 @@ Copy-Item .env.example .env
 
 Nếu PowerShell chặn `Activate.ps1`, chạy `Set-ExecutionPolicy -Scope Process RemoteSigned` rồi kích hoạt lại.
 
-Mở `.env`, thay `OPENAI_API_KEY=sk-replace_me` bằng key thật. Các giá trị khác giữ mặc định.
+Mở `.env` và điền `DEEPSEEK_API_KEY`. Cấu hình mẫu dùng DeepSeek cho cả nhận dạng,
+hội thoại và đọc câu trả lời. Không đưa file `.env` vào Git.
 
 Kiểm tra:
 
@@ -116,16 +123,18 @@ voice-agent check --online    # validate .env + gọi thử API xác nhận key 
 voice-agent run
 ```
 
-Mở <http://localhost:7860/client>, bấm **Connect**, cho phép micro và nói thử:
-*"Voice agent là gì?"*, *"Làm sao để giảm độ trễ?"*, *"Giá vàng hôm nay bao nhiêu?"*.
+Mở <http://localhost:7860/client>, bấm **Connect**, cho phép micro và nói thử
+*“Git status cho biết gì?”*, *“Bỏ stage nhưng giữ nội dung sửa thế nào?”* hoặc
+*“Lịch thi môn trí tuệ nhân tạo tuần tới có đổi không?”*.
 
 Transcript mỗi phiên được ghi tại `logs/transcript-<session>.jsonl`. Log terminal in
-`TTFB` của STT/LLM/TTS — dùng để điền bảng latency.
+TTFB theo service. Dùng `voice-agent latency "logs/transcript-*.jsonl"` để tổng hợp
+trung bình và p90 của các lượt có đo được độ trễ.
 
 Lệnh offline hữu ích (không cần mic, không gọi API):
 
 ```bash
-voice-agent ask "độ trễ là gì"     # xem tool search_knowledge trả gì
+voice-agent ask "git status cho biết gì"  # xem tool search_knowledge trả gì
 voice-agent eval                   # retrieval accuracy trên eval/questions.json
 ```
 
@@ -135,9 +144,9 @@ voice-agent eval                   # retrieval accuracy trên eval/questions.jso
 | --- | --- | --- |
 | Agent | `AGENT_NAME`, `AGENT_PERSONA`, `AGENT_GREETING`, `AGENT_LANGUAGE` | Tên, tính cách, câu chào, ngôn ngữ |
 | Kiến thức | `KNOWLEDGE_PATH`, `KB_TOP_K`, `KB_MIN_SCORE` | File tài liệu, số kết quả, ngưỡng "tìm thấy" |
-| LLM | `LLM_PROVIDER` (`openai`/`anthropic`), `LLM_MODEL`, `LLM_BASE_URL`, `LLM_TEMPERATURE`, `LLM_MAX_TOKENS` | `LLM_BASE_URL` dùng cho endpoint tương thích OpenAI (Groq, OpenRouter, Ollama…) |
-| STT | `STT_PROVIDER` (`openai`/`deepgram`), `STT_MODEL` | Nhận dạng giọng nói |
-| TTS | `TTS_PROVIDER` (`openai`/`cartesia`), `TTS_MODEL`, `TTS_VOICE`, `TTS_SPEED`, `TTS_INSTRUCTIONS` | Giọng đọc |
+| LLM | `LLM_PROVIDER` (`deepseek`/`openai`/`anthropic`), `LLM_MODEL`, `LLM_BASE_URL`, `LLM_TEMPERATURE`, `LLM_MAX_TOKENS` | `LLM_BASE_URL` dùng khi chọn provider `openai` |
+| STT | `STT_PROVIDER` (`deepseek`/`openai`/`deepgram`), `STT_MODEL` | DeepSeek ASR nhận WAV từng đoạn, tự nhận biết ngôn ngữ |
+| TTS | `TTS_PROVIDER` (`deepseek`/`openai`/`cartesia`), `TTS_MODEL`, `TTS_VOICE`, `TTS_SPEED`, `TTS_INSTRUCTIONS` | DeepSeek dùng giọng `stella` hoặc `tide` ở tốc độ 1,0 |
 | Turn-taking | `VAD_STOP_SECS`, `VAD_CONFIDENCE`, `ALLOW_INTERRUPTIONS` | Khi nào coi là nói xong, có cho ngắt lời không |
 
 Cách chỉnh từng tham số và trade-off: [`docs/02-tuning.md`](docs/02-tuning.md).
@@ -154,7 +163,8 @@ src/voice_agent/
 ├── services.py    # factory STT / LLM / TTS / VAD theo provider
 ├── bot.py         # pipeline Pipecat + transcript
 ├── evaluation.py  # đánh giá retrieval offline
-└── cli.py         # voice-agent check | ask | eval | run | submission-check
+├── latency.py     # observer đo thời gian từ cuối lượt đến đầu ra
+└── cli.py         # voice-agent check | ask | eval | run | latency | submission-check
 knowledge/faq.md   # tài liệu — bạn thay bằng domain của mình
 eval/questions.json
 ARCHITECTURE.md    # bạn hoàn thiện
@@ -241,9 +251,9 @@ và các lỗi bị trừ điểm: [`RUBRIC.md`](RUBRIC.md).
 
 | Triệu chứng | Cách xử lý |
 | --- | --- |
-| `voice-agent check --online` báo thiếu key / bị từ chối | Sửa `.env`, không để `sk-replace_me`; kiểm tra key còn credit |
+| `voice-agent check --online` báo thiếu key / bị từ chối | Điền key của provider được chọn vào `.env` và kiểm tra số dư |
 | Trang mở được nhưng không nghe thấy gì | Cho phép micro; dùng `localhost` (không dùng IP) vì WebRTC cần secure context |
-| Bot cắt lời khi bạn ngập ngừng | Tăng `VAD_STOP_SECS` dần từ mặc định 0.2 (thử 0.6–1.0) |
+| Bot cắt lượt khi bạn ngập ngừng | So sánh các cấu hình VAD trong [bảng tuning](ARCHITECTURE.md#4-thí-nghiệm-tuning) |
 | Bot tự ngắt vì nghe tiếng loa của chính nó | Dùng tai nghe, hoặc `ALLOW_INTERRUPTIONS=false` |
 | Bot nói "chưa có thông tin" với câu có trong tài liệu | `voice-agent ask "<câu>"` để xem điểm; hạ `KB_MIN_SCORE` hoặc thêm từ khoá vào heading |
 | Lỗi 401 / 429 | Key sai hoặc hết quota |

@@ -42,6 +42,10 @@ def build_stt(cfg: AgentConfig):
                 **_drop_empty(model=model, language=_language(cfg.language))
             ),
         )
+    if cfg.stt_provider == "deepseek":
+        from .deepseek_audio import DeepSeekSTTService
+
+        return DeepSeekSTTService(cfg.api_key("deepseek"))
     raise ValueError(f"STT provider không hỗ trợ: {cfg.stt_provider}")
 
 
@@ -65,6 +69,13 @@ def build_llm(cfg: AgentConfig, system_instruction: str):
         return AnthropicLLMService(
             api_key=cfg.api_key("anthropic"),
             settings=AnthropicLLMService.Settings(**common),
+        )
+    if cfg.llm_provider == "deepseek":
+        from pipecat.services.deepseek.llm import DeepSeekLLMService
+
+        return DeepSeekLLMService(
+            api_key=cfg.api_key("deepseek"),
+            settings=DeepSeekLLMService.Settings(**common),
         )
     raise ValueError(f"LLM provider không hỗ trợ: {cfg.llm_provider}")
 
@@ -95,6 +106,10 @@ def build_tts(cfg: AgentConfig):
                 **_drop_empty(model=model, voice=cfg.tts_voice, language=_language(cfg.language))
             ),
         )
+    if cfg.tts_provider == "deepseek":
+        from .deepseek_audio import DeepSeekTTSService
+
+        return DeepSeekTTSService(cfg.api_key("deepseek"), cfg.tts_voice)
     raise ValueError(f"TTS provider không hỗ trợ: {cfg.tts_provider}")
 
 

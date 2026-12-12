@@ -12,9 +12,10 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-LLM_PROVIDERS = ("openai", "anthropic")
-STT_PROVIDERS = ("openai", "deepgram")
-TTS_PROVIDERS = ("openai", "cartesia")
+LLM_PROVIDERS = ("openai", "anthropic", "deepseek")
+STT_PROVIDERS = ("openai", "deepgram", "deepseek")
+TTS_PROVIDERS = ("openai", "cartesia", "deepseek")
+DEEPSEEK_TTS_VOICES = ("stella", "tide")
 
 # Provider -> biến môi trường chứa API key.
 API_KEY_ENV = {
@@ -22,18 +23,28 @@ API_KEY_ENV = {
     "anthropic": "ANTHROPIC_API_KEY",
     "deepgram": "DEEPGRAM_API_KEY",
     "cartesia": "CARTESIA_API_KEY",
+    "deepseek": "DEEPSEEK_API_KEY",
 }
 
 DEFAULT_MODELS = {
     ("llm", "openai"): "gpt-4.1-mini",
     ("llm", "anthropic"): "",  # để Pipecat chọn mặc định
+    ("llm", "deepseek"): "deepseek-flash",
     ("stt", "openai"): "gpt-4o-transcribe",
     ("stt", "deepgram"): "nova-3",
+    ("stt", "deepseek"): "tools/asr",
     ("tts", "openai"): "gpt-realtime-2.1-mini",
     ("tts", "cartesia"): "",  # để Pipecat chọn mặc định
+    ("tts", "deepseek"): "tools/tts",
 }
 
 PLACEHOLDER_KEYS = {"", "sk-replace_me", "replace_me"}
+DEFAULT_AGENT_NAME = "Trợ lý Git cho sinh viên"
+DEFAULT_GREETING = "Xin chào, mình là trợ lý Git cho sinh viên. Bạn muốn hỏi về thao tác Git nào?"
+DEFAULT_PERSONA = (
+    "Bạn là trợ giảng thân thiện cho sinh viên mới học Git. "
+    "Khi nói lệnh, đọc rõ tên lệnh và số dấu gạch của tùy chọn."
+)
 
 
 class ConfigError(ValueError):
@@ -42,10 +53,10 @@ class ConfigError(ValueError):
 
 @dataclass(frozen=True)
 class AgentConfig:
-    agent_name: str = "Trợ lý Day 26"
+    agent_name: str = DEFAULT_AGENT_NAME
     language: str = "vi"
-    greeting: str = ""
-    persona: str = ""
+    greeting: str = DEFAULT_GREETING
+    persona: str = DEFAULT_PERSONA
 
     knowledge_path: Path = PROJECT_ROOT / "knowledge" / "faq.md"
     kb_top_k: int = 3
@@ -105,6 +116,10 @@ class AgentConfig:
             errors.append(f"KNOWLEDGE_PATH không tồn tại: {self.knowledge_path}")
         if self.tts_provider == "cartesia" and not _looks_like_uuid(self.tts_voice):
             errors.append("TTS_VOICE với cartesia phải là voice id dạng UUID")
+        if self.tts_provider == "deepseek":
+            _check_choice(errors, "TTS_VOICE", self.tts_voice, DEEPSEEK_TTS_VOICES)
+            if self.tts_speed != 1.0:
+                errors.append("DeepSeek TTS chỉ hỗ trợ TTS_SPEED=1.0")
 
         for provider in sorted(self.required_providers()):
             env_name = API_KEY_ENV.get(provider)
@@ -116,11 +131,12 @@ class AgentConfig:
 
     def summary(self) -> dict[str, str]:
         """Bảng tóm tắt để in ra màn hình — key đã được che."""
+        llm_endpoint = self.llm_base_url if self.llm_provider == "openai" else ""
         return {
             "agent": f"{self.agent_name} ({self.language})",
             "knowledge": str(self.knowledge_path),
             "llm": f"{self.llm_provider}:{self.model_for('llm') or 'default'}"
-            + (f" @ {self.llm_base_url}" if self.llm_base_url else ""),
+            + (f" @ {llm_endpoint}" if llm_endpoint else ""),
             "llm params": f"temperature={self.llm_temperature}, max_tokens={self.llm_max_tokens}",
             "stt": f"{self.stt_provider}:{self.model_for('stt') or 'default'}",
             "tts": f"{self.tts_provider}:{self.model_for('tts') or 'default'} "
@@ -150,12 +166,14 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
     knowledge = Path(get("KNOWLEDGE_PATH", "knowledge/faq.md"))
     if not knowledge.is_absolute():
         knowledge = PROJECT_ROOT / knowledge
+    tts_provider = get("TTS_PROVIDER", "openai").lower() or "openai"
+    default_voice = "stella" if tts_provider == "deepseek" else "marin"
 
     cfg = AgentConfig(
-        agent_name=get("AGENT_NAME", "Trợ lý Day 26"),
+        agent_name=get("AGENT_NAME", DEFAULT_AGENT_NAME),
         language=get("AGENT_LANGUAGE", "vi") or "vi",
-        greeting=get("AGENT_GREETING"),
-        persona=get("AGENT_PERSONA"),
+        greeting=get("AGENT_GREETING", DEFAULT_GREETING),
+        persona=get("AGENT_PERSONA", DEFAULT_PERSONA),
         knowledge_path=knowledge,
         kb_top_k=_parse(errors, "KB_TOP_K", get("KB_TOP_K", "3"), int),
         kb_min_score=_parse(errors, "KB_MIN_SCORE", get("KB_MIN_SCORE", "0.2"), float),
@@ -166,9 +184,9 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         llm_max_tokens=_parse(errors, "LLM_MAX_TOKENS", get("LLM_MAX_TOKENS", "300"), int),
         stt_provider=get("STT_PROVIDER", "openai").lower() or "openai",
         stt_model=get("STT_MODEL"),
-        tts_provider=get("TTS_PROVIDER", "openai").lower() or "openai",
+        tts_provider=tts_provider,
         tts_model=get("TTS_MODEL"),
-        tts_voice=get("TTS_VOICE", "marin"),
+        tts_voice=get("TTS_VOICE", default_voice) or default_voice,
         tts_speed=_parse(errors, "TTS_SPEED", get("TTS_SPEED", "1.0"), float),
         tts_instructions=get("TTS_INSTRUCTIONS"),
         vad_stop_secs=_parse(errors, "VAD_STOP_SECS", get("VAD_STOP_SECS", "0.2"), float),

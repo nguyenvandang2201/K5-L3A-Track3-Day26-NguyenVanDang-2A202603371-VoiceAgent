@@ -13,6 +13,24 @@ def test_defaults_only_need_openai_key(base_env):
     assert cfg.model_for("llm") == "gpt-4.1-mini"
 
 
+def test_deepseek_profile_needs_only_its_key(base_env):
+    env = {
+        **base_env,
+        "OPENAI_API_KEY": "",
+        "DEEPSEEK_API_KEY": "deepseek-fixture-key",
+        "LLM_PROVIDER": "deepseek",
+        "STT_PROVIDER": "deepseek",
+        "TTS_PROVIDER": "deepseek",
+    }
+    cfg = load_config(env)
+    cfg.validate()
+    assert cfg.required_providers() == {"deepseek"}
+    assert cfg.model_for("llm") == "deepseek-flash"
+    assert cfg.tts_voice == "stella"
+    with pytest.raises(ConfigError, match="DEEPSEEK_API_KEY"):
+        load_config({**env, "DEEPSEEK_API_KEY": ""}).validate()
+
+
 def test_missing_key_for_selected_provider_is_reported(base_env):
     env = {**base_env, "LLM_PROVIDER": "anthropic"}
     with pytest.raises(ConfigError, match="ANTHROPIC_API_KEY"):
